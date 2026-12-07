@@ -91,6 +91,13 @@
   .word .w-text mark { background: none; color: var(--accent); font-weight: 700; }
   .word .w-sub { font-size: 13px; color: var(--muted); }
   .word .w-mean { font-size: 16px; }
+  .word .w-also { margin-top: 6px; font-size: 13px; color: var(--muted); }
+  .word .w-also button {
+    margin-left: 6px; border: 1px solid var(--line); background: var(--card); color: var(--accent);
+    border-radius: 8px; padding: 0 8px; font-size: 16px; cursor: pointer;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  }
+  .word .w-note { margin-top: 4px; font-size: 13px; color: var(--muted); }
   .word .w-play {
     flex: none; width: 40px; height: 40px; border-radius: 50%; border: none;
     background: var(--accent); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
@@ -337,51 +344,57 @@ const KANA = [
   ["ん","ン","n","无","尓","來源說法不一，一說取自「尓」。"],
   null, null, null, null
 ];
-// 例字（平假名）：假名 → [寫法, 讀音假名, 羅馬拼音, 中文意思, 補充]
-const WORD_H = {
-  "あ":["雨","あめ","ame","雨"], "い":["犬","いぬ","inu","狗"], "う":["海","うみ","umi","海"],
-  "え":["駅","えき","eki","車站"], "お":["お茶","おちゃ","ocha","茶"],
-  "か":["傘","かさ","kasa","雨傘"], "き":["木","き","ki","樹"], "く":["車","くるま","kuruma","車子"],
-  "け":["消しゴム","けしごむ","keshigomu","橡皮擦"], "こ":["子供","こども","kodomo","小孩"],
-  "さ":["魚","さかな","sakana","魚"], "し":["塩","しお","shio","鹽"], "す":["寿司","すし","sushi","壽司"],
-  "せ":["先生","せんせい","sensei","老師"], "そ":["空","そら","sora","天空"],
-  "た":["卵","たまご","tamago","蛋"], "ち":["地図","ちず","chizu","地圖"], "つ":["月","つき","tsuki","月亮"],
-  "て":["手","て","te","手"], "と":["鳥","とり","tori","鳥"],
-  "な":["夏","なつ","natsu","夏天"], "に":["肉","にく","niku","肉"], "ぬ":["ぬいぐるみ","ぬいぐるみ","nuigurumi","布偶"],
-  "ね":["猫","ねこ","neko","貓"], "の":["海苔","のり","nori","海苔"],
-  "は":["花","はな","hana","花"], "ひ":["人","ひと","hito","人"], "ふ":["船","ふね","fune","船"],
-  "へ":["部屋","へや","heya","房間"], "ほ":["星","ほし","hoshi","星星"],
-  "ま":["窓","まど","mado","窗戶"], "み":["水","みず","mizu","水"], "む":["虫","むし","mushi","蟲"],
-  "め":["雨","あめ","ame","雨","和「あ」的例字一樣，一起記。め 單獨一個字也是「目」（眼睛）。"], "も":["桃","もも","momo","桃子"],
-  "や":["山","やま","yama","山"], "ゆ":["雪","ゆき","yuki","雪"], "よ":["夜","よる","yoru","晚上"],
-  "ら":["駱駝","らくだ","rakuda","駱駝"], "り":["林檎","りんご","ringo","蘋果"], "る":["留守","るす","rusu","不在家"],
-  "れ":["歴史","れきし","rekishi","歷史"], "ろ":["蝋燭","ろうそく","rousoku","蠟燭"],
-  "わ":["私","わたし","watashi","我"],
-  "を":["本を読む","ほんをよむ","hon o yomu","讀書","を 幾乎只當助詞用（表示動作的對象），唸 o。"],
-  "ん":["本","ほん","hon","書","ん 不會出現在字首，只會在字中或字尾。"]
+// 例字：盡量讓同一個字當好幾個假名的例字，重複出現比較好記。
+// 平假名例字：[寫法, 讀音假名, 羅馬拼音, 中文意思]
+const WH = {
+  ame:["雨","あめ","ame","雨"], inu:["犬","いぬ","inu","狗"], umi:["海","うみ","umi","海"],
+  eki:["駅","えき","eki","車站"], yuki:["雪","ゆき","yuki","雪"], ofuro:["お風呂","おふろ","ofuro","浴室、洗澡"],
+  neko:["猫","ねこ","neko","貓"], sakana:["魚","さかな","sakana","魚"], hana:["花","はな","hana","花"],
+  sushi:["寿司","すし","sushi","壽司"], hoshi:["星","ほし","hoshi","星星"], sensei:["先生","せんせい","sensei","老師"],
+  sora:["空","そら","sora","天空"], watashi:["私","わたし","watashi","我"], chikatetsu:["地下鉄","ちかてつ","chikatetsu","地下鐵、捷運"],
+  hito:["人","ひと","hito","人"], nimotsu:["荷物","にもつ","nimotsu","行李"], kuruma:["車","くるま","kuruma","車子"],
+  kemuri:["煙","けむり","kemuri","煙"], nori:["海苔","のり","nori","海苔"], yoru:["夜","よる","yoru","晚上"],
+  heya:["部屋","へや","heya","房間"], rekishi:["歴史","れきし","rekishi","歷史"], hon:["本を読む","ほんをよむ","hon o yomu","讀書"]
 };
-// 例字（片假名）：多為外來語。假名 → [寫法, 羅馬拼音, 中文意思, 來源, 補充]
-const WORD_K = {
-  "ア":["アイス","aisu","冰淇淋","ice"], "イ":["イギリス","igirisu","英國","English"], "ウ":["ウイスキー","uisukii","威士忌","whisky"],
-  "エ":["エアコン","eakon","冷氣","air con"], "オ":["オレンジ","orenji","柳橙","orange"],
-  "カ":["カメラ","kamera","相機","camera"], "キ":["キッチン","kicchin","廚房","kitchen"], "ク":["クッキー","kukkii","餅乾","cookie"],
-  "ケ":["ケーキ","keeki","蛋糕","cake"], "コ":["コーヒー","koohii","咖啡","coffee"],
-  "サ":["サラダ","sarada","沙拉","salad"], "シ":["シャツ","shatsu","襯衫","shirt"], "ス":["スープ","suupu","湯","soup"],
-  "セ":["セーター","seetaa","毛衣","sweater"], "ソ":["ソファ","sofa","沙發","sofa"],
-  "タ":["タクシー","takushii","計程車","taxi"], "チ":["チーズ","chiizu","起司","cheese"], "ツ":["ツアー","tsuaa","旅行團","tour"],
-  "テ":["テレビ","terebi","電視","television"], "ト":["トマト","tomato","番茄","tomato"],
-  "ナ":["ナイフ","naifu","刀子","knife"], "ニ":["ニュース","nyuusu","新聞","news"], "ヌ":["ヌードル","nuudoru","麵","noodle"],
-  "ネ":["ネクタイ","nekutai","領帶","necktie"], "ノ":["ノート","nooto","筆記本","note"],
-  "ハ":["ハンバーガー","hanbaagaa","漢堡","hamburger"], "ヒ":["ヒーター","hiitaa","暖氣","heater"], "フ":["フォーク","fooku","叉子","fork"],
-  "ヘ":["ヘリコプター","herikoputaa","直升機","helicopter"], "ホ":["ホテル","hoteru","飯店","hotel"],
-  "マ":["マスク","masuku","口罩","mask"], "ミ":["ミルク","miruku","牛奶","milk"], "ム":["ムース","muusu","慕斯","mousse"],
-  "メ":["メロン","meron","哈密瓜","melon"], "モ":["モデル","moderu","模特兒","model"],
-  "ヤ":["ヤギ","yagi","山羊","","動物名常用片假名寫，這個不是外來語。"], "ユ":["ユニフォーム","yunifoomu","制服","uniform"], "ヨ":["ヨーグルト","yooguruto","優格","yogurt"],
-  "ラ":["ラジオ","rajio","收音機","radio"], "リ":["リボン","ribon","緞帶","ribbon"], "ル":["ルール","ruuru","規則","rule"],
-  "レ":["レモン","remon","檸檬","lemon"], "ロ":["ロボット","robotto","機器人","robot"],
-  "ワ":["ワイン","wain","葡萄酒","wine"],
-  "ヲ":["ヲ","o","（助詞）","","片假名ヲ現代幾乎不用，只在舊式文書或特殊場合看到。"],
-  "ン":["パン","pan","麵包","pão（葡萄牙語）","ン 不會出現在字首，只會在字中或字尾。"]
+const AH = {
+  あ:"ame", め:"ame", い:"inu", ぬ:"inu", う:"umi", み:"umi", え:"eki", き:"eki", ゆ:"yuki",
+  お:"ofuro", ふ:"ofuro", ろ:"ofuro", ね:"neko", こ:"neko", さ:"sakana", か:"sakana",
+  は:"hana", な:"hana", す:"sushi", ほ:"hoshi", し:"hoshi", せ:"sensei", ん:"sensei",
+  そ:"sora", ら:"sora", わ:"watashi", た:"watashi", ち:"chikatetsu", て:"chikatetsu", つ:"chikatetsu",
+  ひ:"hito", と:"hito", に:"nimotsu", も:"nimotsu", く:"kuruma", ま:"kuruma", け:"kemuri", む:"kemuri",
+  の:"nori", り:"nori", よ:"yoru", る:"yoru", へ:"heya", や:"heya", れ:"rekishi", を:"hon"
+};
+// 片假名例字（多為外來語）：[寫法, 羅馬拼音, 中文意思, 來源]
+const WK = {
+  ice:["アイス","aisu","冰淇淋","ice"], whisky:["ウイスキー","uisukii","威士忌","whisky"], aircon:["エアコン","eakon","冷氣","air con"],
+  orange:["オレンジ","orenji","柳橙","orange"], camera:["カメラ","kamera","相機","camera"], cake:["ケーキ","keeki","蛋糕","cake"],
+  coffee:["コーヒー","koohii","咖啡","coffee"], salad:["サラダ","sarada","沙拉","salad"], taxi:["タクシー","takushii","計程車","taxi"],
+  cheese:["チーズ","chiizu","起司","cheese"], tour:["ツアー","tsuaa","旅行團","tour"], tv:["テレビ","terebi","電視","television"],
+  tomato:["トマト","tomato","番茄","tomato"], knife:["ナイフ","naifu","刀子","knife"], uniform:["ユニフォーム","yunifoomu","制服","uniform"],
+  noodle:["ヌードル","nuudoru","麵","noodle"], necktie:["ネクタイ","nekutai","領帶","necktie"], note:["ノート","nooto","筆記本","note"],
+  hamburger:["ハンバーガー","hanbaagaa","漢堡","hamburger"], heli:["ヘリコプター","herikoputaa","直升機","helicopter"],
+  hotel:["ホテル","hoteru","飯店","hotel"], milk:["ミルク","miruku","牛奶","milk"], melon:["メロン","meron","哈密瓜","melon"],
+  model:["モデル","moderu","模特兒","model"], yagi:["ヤギ","yagi","山羊",""], yogurt:["ヨーグルト","yooguruto","優格","yogurt"],
+  wine:["ワイン","wain","葡萄酒","wine"], sweater:["セーター","seetaa","毛衣","sweater"], sofa:["ソファ","sofa","沙發","sofa"],
+  wo:["ヲ","o","（助詞）",""]
+};
+const AK = {
+  ア:"ice", イ:"ice", ス:"ice", ウ:"whisky", エ:"aircon", オ:"orange", レ:"orange",
+  カ:"camera", ラ:"camera", ケ:"cake", キ:"cake", コ:"coffee", ヒ:"coffee", サ:"salad",
+  タ:"taxi", ク:"taxi", シ:"taxi", チ:"cheese", ツ:"tour", テ:"tv", ト:"tomato", マ:"tomato",
+  ナ:"knife", フ:"knife", ユ:"uniform", ニ:"uniform", ム:"uniform", ヌ:"noodle", ル:"noodle",
+  ネ:"necktie", ノ:"note", ハ:"hamburger", ン:"hamburger", ヘ:"heli", リ:"heli", ホ:"hotel",
+  ミ:"milk", メ:"melon", ロ:"melon", モ:"model", ヤ:"yagi", ヨ:"yogurt", ワ:"wine",
+  セ:"sweater", ソ:"sofa", ヲ:"wo"
+};
+// 個別假名的補充說明
+const WNOTE = {
+  め:"め 單獨一個字也是「目」（眼睛）。",
+  を:"を 幾乎只當助詞用（表示動作的對象），唸 o。",
+  ん:"ん 不會出現在字首，只會在字中或字尾。",
+  ン:"ン 不會出現在字首，只會在字中或字尾。",
+  ヤ:"動物名常用片假名寫，ヤギ 不是外來語。",
+  ヲ:"片假名ヲ現代幾乎不用，只在舊式文書或特殊場合看到。"
 };
 const ROWS = ["あ","か","さ","た","な","は","ま","や","ら","わ","ん"];
 const COLS = ["a","i","u","e","o"];
@@ -468,19 +481,28 @@ function openCard(i) {
     : `<span class="tag">取部分</span>${kHow}`;
   $("c-sound").innerHTML = `<span class="tag">${/說法不一/.test(snd) ? "說法不一" : /訓讀/.test(snd) ? "訓讀" : "音讀"}</span>「${src}」中文唸 ${py}；${snd}`;
   // 例字
-  let wText, wSay, wSub, wMean;
+  let wText, wSay, wSub;
+  const key = isH ? AH[h] : AK[k];
   if (isH) {
-    const [w, yomi, wr, mean, extra] = WORD_H[h];
+    const [w, yomi, wr, mean] = WH[key];
     wText = w === yomi ? hl(w, h) : `${w}<span style="font-size:16px;color:var(--muted)">（${hl(yomi, h)}）</span>`;
-    wSay = yomi; wSub = wr; wMean = mean + (extra ? `<br><small style="color:var(--muted)">${extra}</small>` : "");
+    wSay = yomi; wSub = wr; var wMean = mean;
   } else {
-    const [w, wr, mean, from, extra] = WORD_K[k];
-    wText = hl(w, k); wSay = w === "ヲ" ? "を" : w; wSub = wr + (from ? ` ← ${from}` : "");
-    wMean = mean + (extra ? `<br><small style="color:var(--muted)">${extra}</small>` : "");
+    const [w, wr, mean, from] = WK[key];
+    wText = hl(w, k); wSay = w === "ヲ" ? "を" : w; wSub = wr + (from ? ` ← ${from}` : ""); var wMean = mean;
   }
+  // 同一個例字也用在哪些假名
+  const amap = isH ? AH : AK;
+  const others = list.filter(j => j !== i && amap[KANA[j][isH ? 0 : 1]] === key);
+  let more = "";
+  if (others.length) {
+    more += `<div class="w-also">這個例字也用在：${others.map(j =>
+      `<button data-go="${j}">${KANA[j][isH ? 0 : 1]}</button>`).join("")}</div>`;
+  }
+  if (WNOTE[kana]) more += `<div class="w-note">${WNOTE[kana]}</div>`;
   $("w-text").innerHTML = wText;
   $("w-sub").textContent = wSub;
-  $("w-mean").innerHTML = wMean;
+  $("w-mean").innerHTML = wMean + more;
   $("w-play").onclick = () => speak(wSay);
 
   overlay.classList.add("open");
@@ -501,6 +523,10 @@ function step(d) {
   const pos = list.indexOf(current);
   openCard(list[(pos + d + list.length) % list.length]);
 }
+$("w-mean").addEventListener("click", e => {
+  const b = e.target.closest("button[data-go]");
+  if (b) openCard(+b.dataset.go);
+});
 $("c-close").onclick = closeCard;
 $("c-play").onclick = () => speak(KANA[current][0]);
 $("c-prev").onclick = () => step(-1);
