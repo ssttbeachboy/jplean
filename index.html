@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>五十音練習</title>
+<meta name="description" content="日文五十音發音練習，附每個假名的漢字字源卡片">
+<style>
+  :root {
+    --bg: #f7f3ea;
+    --card: #fffdf8;
+    --ink: #2b2622;
+    --muted: #8a8177;
+    --line: #e6dfd2;
+    --accent: #c0392b;
+    --accent-soft: #fbe9e6;
+    --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1a18;
+      --card: #262320;
+      --ink: #efe9df;
+      --muted: #9d958a;
+      --line: #3a3530;
+      --accent: #ec6b5a;
+      --accent-soft: #3a2723;
+      --shadow: 0 1px 2px rgba(0,0,0,.3);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Hiragino Sans", "Noto Sans TC", sans-serif;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  header h1 { margin: 0; font-size: 26px; letter-spacing: .05em; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+  .tabs { display: flex; gap: 8px; margin: 20px 0 16px; }
+  .tabs button {
+    flex: 1; padding: 10px; font-size: 17px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer;
+  }
+  .tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 34px repeat(5, 1fr);
+    gap: 6px;
+  }
+  .head { text-align: center; font-size: 13px; color: var(--muted); align-self: end; }
+  .rowlabel { font-size: 13px; color: var(--muted); align-self: center; text-align: center; }
+  .cell {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    aspect-ratio: 1 / 1.05;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; user-select: none;
+    transition: transform .08s ease, border-color .15s;
+    padding: 0; color: inherit; font: inherit;
+  }
+  .cell:hover { border-color: var(--accent); }
+  .cell:active { transform: scale(.97); }
+  .cell .kana { font-size: clamp(26px, 7vw, 40px); line-height: 1.1; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; }
+  .cell .romaji { font-size: 12px; color: var(--muted); }
+  .empty { visibility: hidden; }
+  .play {
+    position: absolute; top: 2px; right: 2px;
+    width: 22px; height: 22px; border-radius: 50%;
+    border: none; background: transparent; color: var(--accent);
+    opacity: .4;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+    transition: opacity .15s, background .15s;
+  }
+  .play:hover, .play:focus-visible { opacity: 1; background: var(--accent-soft); }
+  .play svg { width: 13px; height: 13px; }
+
+  .word {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px; border-radius: 12px; background: var(--bg);
+  }
+  .word .w-main { flex: 1; min-width: 0; }
+  .word .w-text { font-size: 26px; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; line-height: 1.2; }
+  .word .w-text mark { background: none; color: var(--accent); font-weight: 700; }
+  .word .w-sub { font-size: 13px; color: var(--muted); }
+  .word .w-mean { font-size: 16px; }
+  .word .w-play {
+    flex: none; width: 40px; height: 40px; border-radius: 50%; border: none;
+    background: var(--accent); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .word .w-play svg { width: 18px; height: 18px; }
+
+  .hint { margin-top: 18px; font-size: 13px; color: var(--muted); }
+  .warn { display: none; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; }
+
+  /* 字母卡片 */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10;
+  }
+  .overlay.open { display: flex; }
+  .card {
+    background: var(--card); color: var(--ink);
+    width: 100%; max-width: 440px; max-height: 92vh; overflow: auto;
+    border-radius: 18px; padding: 22px 22px 18px; position: relative;
+    box-shadow: 0 10px 40px rgba(0,0,0,.25);
+  }
+  .close {
+    position: absolute; top: 10px; right: 12px; border: none; background: none;
+    font-size: 26px; color: var(--muted); cursor: pointer; line-height: 1;
+  }
+  .card-top { display: flex; align-items: center; gap: 16px; }
+  .big { font-size: 84px; line-height: 1; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; }
+  .card-top .meta { flex: 1; }
+  .card-top .rom { font-size: 22px; font-weight: 600; }
+  .card-top .pair { color: var(--muted); font-size: 14px; }
+  .play-lg {
+    margin-top: 6px; display: inline-flex; align-items: center; gap: 6px;
+    border: none; background: var(--accent); color: #fff; border-radius: 999px;
+    padding: 6px 14px; font-size: 15px; cursor: pointer;
+  }
+  .play-lg svg { width: 16px; height: 16px; }
+
+  .evo {
+    margin: 18px 0 6px; display: flex; align-items: center; justify-content: center; gap: 14px;
+    padding: 14px; border-radius: 12px; background: var(--bg);
+  }
+  .evo .src { font-size: 54px; font-family: "Hiragino Mincho ProN", "PingFang TC", serif; line-height: 1; }
+  .evo .arrow { color: var(--muted); font-size: 22px; }
+  .evo .to { font-size: 54px; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; line-height: 1; }
+  .evo .py { display: block; text-align: center; font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+  .sec { margin-top: 14px; }
+  .sec h3 { margin: 0 0 4px; font-size: 14px; color: var(--accent); letter-spacing: .05em; }
+  .sec p { margin: 0; font-size: 15px; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-right: 6px; }
+  .note { margin-top: 14px; font-size: 12px; color: var(--muted); }
+  .nav { display: flex; justify-content: space-between; margin-top: 16px; }
+  .nav button {
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 10px; padding: 6px 14px; cursor: pointer; font-size: 14px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>五十音練習</h1>
+    <p>按 <span aria-hidden="true">🔊</span> 聽發音，點字母看它是從哪個漢字變來的。</p>
+  </header>
+
+  <div class="tabs" role="group" aria-label="切換平假名或片假名">
+    <button id="tab-h" aria-pressed="true">平假名 ひらがな</button>
+    <button id="tab-k" aria-pressed="false">片假名 カタカナ</button>
+  </div>
+
+  <div id="warn" class="warn">這台裝置找不到日文語音，可能無法發音。iPhone／Mac 可到「設定 → 輔助使用 → 朗讀內容 → 聲音」下載日文語音。</div>
+
+  <div class="grid" id="grid"></div>
+
+  <p class="hint">平假名多半來自漢字的<b>草書</b>，片假名多半取漢字的<b>一部分</b>；讀音則是借用那個漢字的讀法。</p>
+</div>
+
+<div class="overlay" id="overlay" aria-hidden="true">
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="c-big">
+    <button class="close" id="c-close" aria-label="關閉">×</button>
+    <div class="card-top">
+      <div class="big" id="c-big"></div>
+      <div class="meta">
+        <div class="rom" id="c-rom"></div>
+        <div class="pair" id="c-pair"></div>
+        <button class="play-lg" id="c-play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></svg>發音</button>
+      </div>
+    </div>
+
+    <div class="evo">
+      <div><span class="src" id="c-src"></span><span class="py" id="c-py"></span></div>
+      <span class="arrow">→</span>
+      <div><span class="to" id="c-to"></span><span class="py">&nbsp;</span></div>
+    </div>
+
+    <div class="sec">
+      <h3>例字</h3>
+      <div class="word">
+        <div class="w-main">
+          <div class="w-text" id="w-text"></div>
+          <div class="w-sub" id="w-sub"></div>
+          <div class="w-mean" id="w-mean"></div>
+        </div>
+        <button class="w-play" id="w-play" aria-label="播放例字發音"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></svg></button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h3>外型：怎麼變來的</h3>
+      <p id="c-shape"></p>
+    </div>
+    <div class="sec">
+      <h3>讀音：借了什麼音</h3>
+      <p id="c-sound"></p>
+    </div>
+
+    <p class="note">字源採一般通說，少數字有不同說法。「音讀」是借漢字傳入日本時的讀音；「訓讀」是借這個字在日語裡的意思所唸的音。</p>
+
+    <div class="nav">
+      <button id="c-prev">← 上一個</button>
+      <button id="c-next">下一個 →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- 字源資料 ----------
+// 漢字：[拼音, 讀音關係說明]
+const SRC = {
+  "安": ["ān", "音讀 an，取前面的 a。"],
+  "以": ["yǐ", "音讀 i，和中文 yǐ 很像。"],
+  "宇": ["yǔ", "音讀 u。"],
+  "衣": ["yī", "古代音讀 e（吳音）。"],
+  "於": ["yú", "音讀 o。"],
+  "阿": ["ā", "音讀 a，和中文 ā 幾乎一樣。"],
+  "伊": ["yī", "音讀 i，和中文 yī 很像。"],
+  "江": ["jiāng", "借訓讀 e：日語「入江（いりえ）」的え，意思是海灣。"],
+  "加": ["jiā", "音讀 ka，和中文 jiā 的古音接近。"],
+  "幾": ["jǐ", "音讀 ki。"],
+  "久": ["jiǔ", "音讀 ku（吳音）。"],
+  "計": ["jì", "音讀 kei，取前面的 ke。"],
+  "己": ["jǐ", "音讀 ko。"],
+  "介": ["jiè", "音讀 ke（吳音）。"],
+  "左": ["zuǒ", "音讀 sa。"],
+  "之": ["zhī", "音讀 shi，和中文 zhī 接近。"],
+  "寸": ["cùn", "音讀 sun，取前面的 su。"],
+  "世": ["shì", "音讀 se（吳音），和中文 shì 接近。"],
+  "曾": ["céng", "音讀 so。"],
+  "散": ["sàn", "音讀 san，取前面的 sa。"],
+  "須": ["xū", "音讀 su。"],
+  "太": ["tài", "音讀 ta(i)，和中文 tài 很像。"],
+  "多": ["duō", "音讀 ta。"],
+  "知": ["zhī", "音讀 chi，和中文 zhī 接近。"],
+  "千": ["qiān", "借訓讀 chi：日語「千代（ちよ）」的ち。"],
+  "川": ["chuān", "外型是「川」的三筆；讀音關係說法不一，一說其實來自「州」（音讀 tsu）。"],
+  "天": ["tiān", "音讀 ten，取前面的 te，和中文 tiān 接近。"],
+  "止": ["zhǐ", "借訓讀 to：日語「止まる（とまる）」的と。"],
+  "奈": ["nài", "音讀 na，和中文 nài 很像。"],
+  "仁": ["rén", "古代音讀 nin（吳音），取 ni。"],
+  "二": ["èr", "音讀 ni（日語數字二就唸 ni）。"],
+  "奴": ["nú", "音讀 nu，和中文 nú 幾乎一樣。"],
+  "祢": ["mí", "音讀 ne（「祢」是「禰」的異體字）。"],
+  "乃": ["nǎi", "借訓讀 no：「乃」在日語古文裡當助詞「の」用。"],
+  "波": ["bō", "古代日語は行唸 pa／fa，「波」音讀 pa，後來變成 ha。中文 bō 的 b 音其實很接近。"],
+  "八": ["bā", "音讀 hachi，古代唸 pachi，取 ha。中文 bā 很接近古音。"],
+  "比": ["bǐ", "音讀 hi，古代唸 pi，和中文 bǐ 接近。"],
+  "不": ["bù", "音讀 fu，古代唸 pu，和中文 bù 接近。"],
+  "部": ["bù", "音讀 be／he，古代唸 pe。"],
+  "保": ["bǎo", "音讀 ho，古代唸 po，和中文 bǎo 接近。"],
+  "末": ["mò", "音讀 matsu，取前面的 ma。"],
+  "美": ["měi", "音讀 mi（吳音）。"],
+  "三": ["sān", "借訓讀 mi：日語數「三つ（みっつ）」的み。"],
+  "武": ["wǔ", "音讀 mu（吳音）。"],
+  "牟": ["móu", "音讀 mu。"],
+  "女": ["nǚ", "借訓讀 me：日語「女神（めがみ）」的め。"],
+  "毛": ["máo", "音讀 mo（吳音）。"],
+  "也": ["yě", "音讀 ya，和中文 yě 接近。"],
+  "由": ["yóu", "音讀 yu，和中文 yóu 接近。"],
+  "与": ["yǔ", "音讀 yo。"],
+  "與": ["yǔ", "音讀 yo（「與」簡寫就是「与」）。"],
+  "良": ["liáng", "音讀 ra（古音 rau）。日語的 r 很接近中文的 l。"],
+  "利": ["lì", "音讀 ri，和中文 lì 接近。"],
+  "留": ["liú", "音讀 ru，和中文 liú 接近。"],
+  "流": ["liú", "音讀 ru，和中文 liú 接近。"],
+  "礼": ["lǐ", "音讀 rei，取前面的 re。"],
+  "呂": ["lǚ", "音讀 ro。"],
+  "和": ["hé", "音讀 wa（吳音），例如「和食（わしょく）」。"],
+  "遠": ["yuǎn", "古代音讀 won，取 wo。"],
+  "乎": ["hū", "古代音讀 wo。"],
+  "无": ["wú", "音讀 mu，後來弱化成鼻音 n。（「无」是「無」的古字）"],
+  "尓": ["ěr", "說法不一：一說來自「尓」，一說原本只是標記鼻音的符號。"]
+};
+
+// [平假名, 片假名, 羅馬拼音, 平假名字源, 片假名字源, 片假名取法]
+const KANA = [
+  ["あ","ア","a","安","阿","取「阿」左邊的「阝」。"],
+  ["い","イ","i","以","伊","取「伊」左邊的「亻」。"],
+  ["う","ウ","u","宇","宇","取「宇」上面的「宀」。"],
+  ["え","エ","e","衣","江","取「江」右邊的「工」。"],
+  ["お","オ","o","於","於","取「於」左邊「方」的草寫。"],
+  ["か","カ","ka","加","加","取「加」左邊的「力」。"],
+  ["き","キ","ki","幾","幾","取「幾」草寫的一部分。"],
+  ["く","ク","ku","久","久","取「久」左上的部分。"],
+  ["け","ケ","ke","計","介","取「介」的字形變化而來。"],
+  ["こ","コ","ko","己","己","取「己」上面的部分。"],
+  ["さ","サ","sa","左","散","取「散」左上的部分。"],
+  ["し","シ","shi","之","之","「之」的草寫變形。"],
+  ["す","ス","su","寸","須","取「須」最後的筆畫變形。"],
+  ["せ","セ","se","世","世","「世」的字形簡化。"],
+  ["そ","ソ","so","曾","曾","取「曾」上面的兩點。"],
+  ["た","タ","ta","太","多","取「多」上面的「夕」。"],
+  ["ち","チ","chi","知","千","「千」整個字變形。"],
+  ["つ","ツ","tsu","川","川","「川」的三筆變成三個點。"],
+  ["て","テ","te","天","天","「天」的字形簡化。"],
+  ["と","ト","to","止","止","取「止」右上的部分。"],
+  ["な","ナ","na","奈","奈","取「奈」左上的部分。"],
+  ["に","ニ","ni","仁","二","直接用「二」。"],
+  ["ぬ","ヌ","nu","奴","奴","取「奴」右邊的「又」。"],
+  ["ね","ネ","ne","祢","祢","取「祢」左邊的「礻」。"],
+  ["の","ノ","no","乃","乃","取「乃」的第一筆。"],
+  ["は","ハ","ha","波","八","直接用「八」。"],
+  ["ひ","ヒ","hi","比","比","取「比」的右半。"],
+  ["ふ","フ","fu","不","不","取「不」的前兩筆。"],
+  ["へ","ヘ","he","部","部","取「部」右邊的「阝」變形。"],
+  ["ほ","ホ","ho","保","保","取「保」右下的「木」。"],
+  ["ま","マ","ma","末","末","取「末」上面的部分變形。"],
+  ["み","ミ","mi","美","三","「三」的三橫變成三點。"],
+  ["む","ム","mu","武","牟","取「牟」上面的「厶」。"],
+  ["め","メ","me","女","女","「女」的草寫變形。"],
+  ["も","モ","mo","毛","毛","「毛」的字形簡化。"],
+  ["や","ヤ","ya","也","也","「也」的字形簡化。"],
+  null,
+  ["ゆ","ユ","yu","由","由","取「由」的部分變形。"],
+  null,
+  ["よ","ヨ","yo","与","與","取「與」（簡寫「与」）的一部分。"],
+  ["ら","ラ","ra","良","良","取「良」上面的部分。"],
+  ["り","リ","ri","利","利","取「利」右邊的「刂」。"],
+  ["る","ル","ru","留","流","取「流」右下的部分。"],
+  ["れ","レ","re","礼","礼","取「礼」右邊的「乚」。"],
+  ["ろ","ロ","ro","呂","呂","取「呂」上面的「口」。"],
+  ["わ","ワ","wa","和","和","取「和」右邊「口」的變形。"],
+  null, null, null,
+  ["を","ヲ","wo","遠","乎","「乎」的字形簡化。"],
+  ["ん","ン","n","无","尓","來源說法不一，一說取自「尓」。"],
+  null, null, null, null
+];
+// 例字（平假名）：假名 → [寫法, 讀音假名, 羅馬拼音, 中文意思, 補充]
+const WORD_H = {
+  "あ":["雨","あめ","ame","雨"], "い":["犬","いぬ","inu","狗"], "う":["海","うみ","umi","海"],
+  "え":["駅","えき","eki","車站"], "お":["お茶","おちゃ","ocha","茶"],
+  "か":["傘","かさ","kasa","雨傘"], "き":["木","き","ki","樹"], "く":["車","くるま","kuruma","車子"],
+  "け":["消しゴム","けしごむ","keshigomu","橡皮擦"], "こ":["子供","こども","kodomo","小孩"],
+  "さ":["魚","さかな","sakana","魚"], "し":["塩","しお","shio","鹽"], "す":["寿司","すし","sushi","壽司"],
+  "せ":["先生","せんせい","sensei","老師"], "そ":["空","そら","sora","天空"],
+  "た":["卵","たまご","tamago","蛋"], "ち":["地図","ちず","chizu","地圖"], "つ":["月","つき","tsuki","月亮"],
+  "て":["手","て","te","手"], "と":["鳥","とり","tori","鳥"],
+  "な":["夏","なつ","natsu","夏天"], "に":["肉","にく","niku","肉"], "ぬ":["ぬいぐるみ","ぬいぐるみ","nuigurumi","布偶"],
+  "ね":["猫","ねこ","neko","貓"], "の":["海苔","のり","nori","海苔"],
+  "は":["花","はな","hana","花"], "ひ":["人","ひと","hito","人"], "ふ":["船","ふね","fune","船"],
+  "へ":["部屋","へや","heya","房間"], "ほ":["星","ほし","hoshi","星星"],
+  "ま":["窓","まど","mado","窗戶"], "み":["水","みず","mizu","水"], "む":["虫","むし","mushi","蟲"],
+  "め":["目","め","me","眼睛"], "も":["桃","もも","momo","桃子"],
+  "や":["山","やま","yama","山"], "ゆ":["雪","ゆき","yuki","雪"], "よ":["夜","よる","yoru","晚上"],
+  "ら":["駱駝","らくだ","rakuda","駱駝"], "り":["林檎","りんご","ringo","蘋果"], "る":["留守","るす","rusu","不在家"],
+  "れ":["歴史","れきし","rekishi","歷史"], "ろ":["蝋燭","ろうそく","rousoku","蠟燭"],
+  "わ":["私","わたし","watashi","我"],
+  "を":["本を読む","ほんをよむ","hon o yomu","讀書","を 幾乎只當助詞用（表示動作的對象），唸 o。"],
+  "ん":["本","ほん","hon","書","ん 不會出現在字首，只會在字中或字尾。"]
+};
+// 例字（片假名）：多為外來語。假名 → [寫法, 羅馬拼音, 中文意思, 來源, 補充]
+const WORD_K = {
+  "ア":["アイス","aisu","冰淇淋","ice"], "イ":["イギリス","igirisu","英國","English"], "ウ":["ウイスキー","uisukii","威士忌","whisky"],
+  "エ":["エアコン","eakon","冷氣","air con"], "オ":["オレンジ","orenji","柳橙","orange"],
+  "カ":["カメラ","kamera","相機","camera"], "キ":["キッチン","kicchin","廚房","kitchen"], "ク":["クッキー","kukkii","餅乾","cookie"],
+  "ケ":["ケーキ","keeki","蛋糕","cake"], "コ":["コーヒー","koohii","咖啡","coffee"],
+  "サ":["サラダ","sarada","沙拉","salad"], "シ":["シャツ","shatsu","襯衫","shirt"], "ス":["スープ","suupu","湯","soup"],
+  "セ":["セーター","seetaa","毛衣","sweater"], "ソ":["ソファ","sofa","沙發","sofa"],
+  "タ":["タクシー","takushii","計程車","taxi"], "チ":["チーズ","chiizu","起司","cheese"], "ツ":["ツアー","tsuaa","旅行團","tour"],
+  "テ":["テレビ","terebi","電視","television"], "ト":["トマト","tomato","番茄","tomato"],
+  "ナ":["ナイフ","naifu","刀子","knife"], "ニ":["ニュース","nyuusu","新聞","news"], "ヌ":["ヌードル","nuudoru","麵","noodle"],
+  "ネ":["ネクタイ","nekutai","領帶","necktie"], "ノ":["ノート","nooto","筆記本","note"],
+  "ハ":["ハンバーガー","hanbaagaa","漢堡","hamburger"], "ヒ":["ヒーター","hiitaa","暖氣","heater"], "フ":["フォーク","fooku","叉子","fork"],
+  "ヘ":["ヘリコプター","herikoputaa","直升機","helicopter"], "ホ":["ホテル","hoteru","飯店","hotel"],
+  "マ":["マスク","masuku","口罩","mask"], "ミ":["ミルク","miruku","牛奶","milk"], "ム":["ムース","muusu","慕斯","mousse"],
+  "メ":["メロン","meron","哈密瓜","melon"], "モ":["モデル","moderu","模特兒","model"],
+  "ヤ":["ヤギ","yagi","山羊","","動物名常用片假名寫，這個不是外來語。"], "ユ":["ユニフォーム","yunifoomu","制服","uniform"], "ヨ":["ヨーグルト","yooguruto","優格","yogurt"],
+  "ラ":["ラジオ","rajio","收音機","radio"], "リ":["リボン","ribon","緞帶","ribbon"], "ル":["ルール","ruuru","規則","rule"],
+  "レ":["レモン","remon","檸檬","lemon"], "ロ":["ロボット","robotto","機器人","robot"],
+  "ワ":["ワイン","wain","葡萄酒","wine"],
+  "ヲ":["ヲ","o","（助詞）","","片假名ヲ現代幾乎不用，只在舊式文書或特殊場合看到。"],
+  "ン":["パン","pan","麵包","pão（葡萄牙語）","ン 不會出現在字首，只會在字中或字尾。"]
+};
+const ROWS = ["あ","か","さ","た","な","は","ま","や","ら","わ","ん"];
+const COLS = ["a","i","u","e","o"];
+
+const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></svg>';
+
+let mode = "h";          // h 平假名 / k 片假名
+let current = -1;        // 目前卡片的索引
+const list = KANA.map((k, i) => k ? i : -1).filter(i => i >= 0);
+
+// ---------- 發音（瀏覽器內建日文語音，免費、不需網路檔案） ----------
+let jaVoice = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices();
+  jaVoice = vs.find(v => v.lang === "ja-JP" && /Kyoko|O-ren|Otoya/.test(v.name))
+         || vs.find(v => v.lang && v.lang.replace("_","-").startsWith("ja")) || null;
+  document.getElementById("warn").style.display = (vs.length && !jaVoice) ? "block" : "none";
+}
+if ("speechSynthesis" in window) {
+  pickVoice();
+  speechSynthesis.onvoiceschanged = pickVoice;
+} else {
+  document.getElementById("warn").style.display = "block";
+}
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "ja-JP";
+  if (jaVoice) u.voice = jaVoice;
+  u.rate = 0.75;
+  speechSynthesis.speak(u);
+}
+
+// ---------- 畫表格 ----------
+const grid = document.getElementById("grid");
+function render() {
+  const idx = mode === "h" ? 0 : 1;
+  let html = '<div></div>' + COLS.map(c => `<div class="head">${c}</div>`).join("");
+  ROWS.forEach((r, ri) => {
+    const first = KANA.slice(ri * 5, ri * 5 + 5).find(Boolean);
+    html += `<div class="rowlabel">${first ? first[idx] : ""}行</div>`;
+    for (let ci = 0; ci < 5; ci++) {
+      const i = ri * 5 + ci;
+      const k = KANA[i];
+      if (!k) { html += '<div class="cell empty"></div>'; continue; }
+      html += `<div class="cell" data-i="${i}" role="button" tabindex="0" aria-label="${k[idx]} ${k[2]}，看字源">
+        <span class="kana">${k[idx]}</span><span class="romaji">${k[2]}</span>
+        <button class="play" data-say="${i}" aria-label="播放 ${k[idx]} 的發音">${PLAY_ICON}</button>
+      </div>`;
+    }
+  });
+  grid.innerHTML = html;
+}
+grid.addEventListener("click", e => {
+  const p = e.target.closest(".play");
+  if (p) { e.stopPropagation(); speak(KANA[+p.dataset.say][0]); return; }
+  const c = e.target.closest(".cell[data-i]");
+  if (c) openCard(+c.dataset.i);
+});
+grid.addEventListener("keydown", e => {
+  const c = e.target.closest(".cell[data-i]");
+  if (c && (e.key === "Enter" || e.key === " ") && e.target === c) { e.preventDefault(); openCard(+c.dataset.i); }
+});
+
+// ---------- 字母卡片 ----------
+const $ = id => document.getElementById(id);
+const overlay = $("overlay");
+function openCard(i) {
+  current = i;
+  const [h, k, rom, hs, ks, kHow] = KANA[i];
+  const isH = mode === "h";
+  const kana = isH ? h : k;
+  const src = isH ? hs : ks;
+  const [py, snd] = SRC[src] || ["", ""];
+  $("c-big").textContent = kana;
+  $("c-rom").textContent = rom;
+  $("c-pair").textContent = isH ? `片假名：${k}` : `平假名：${h}`;
+  $("c-src").textContent = src;
+  $("c-py").textContent = py;
+  $("c-to").textContent = kana;
+  $("c-shape").innerHTML = isH
+    ? `<span class="tag">草書</span>把「${src}」寫得越來越快、越來越圓，最後變成「${h}」。`
+    : `<span class="tag">取部分</span>${kHow}`;
+  $("c-sound").innerHTML = `<span class="tag">${/說法不一/.test(snd) ? "說法不一" : /訓讀/.test(snd) ? "訓讀" : "音讀"}</span>「${src}」中文唸 ${py}；${snd}`;
+  // 例字
+  let wText, wSay, wSub, wMean;
+  if (isH) {
+    const [w, yomi, wr, mean, extra] = WORD_H[h];
+    wText = w === yomi ? hl(w, h) : `${w}<span style="font-size:16px;color:var(--muted)">（${hl(yomi, h)}）</span>`;
+    wSay = yomi; wSub = wr; wMean = mean + (extra ? `<br><small style="color:var(--muted)">${extra}</small>` : "");
+  } else {
+    const [w, wr, mean, from, extra] = WORD_K[k];
+    wText = hl(w, k); wSay = w === "ヲ" ? "を" : w; wSub = wr + (from ? ` ← ${from}` : "");
+    wMean = mean + (extra ? `<br><small style="color:var(--muted)">${extra}</small>` : "");
+  }
+  $("w-text").innerHTML = wText;
+  $("w-sub").textContent = wSub;
+  $("w-mean").innerHTML = wMean;
+  $("w-play").onclick = () => speak(wSay);
+
+  overlay.classList.add("open");
+  overlay.setAttribute("aria-hidden", "false");
+  speak(h);
+}
+// 把例字裡的這個假名標紅
+function hl(word, ch) {
+  return word.split("").map(c => c === ch ? `<mark>${c}</mark>` : c).join("");
+}
+function closeCard() {
+  overlay.classList.remove("open");
+  overlay.setAttribute("aria-hidden", "true");
+  const c = grid.querySelector(`.cell[data-i="${current}"]`);
+  if (c) c.focus();
+}
+function step(d) {
+  const pos = list.indexOf(current);
+  openCard(list[(pos + d + list.length) % list.length]);
+}
+$("c-close").onclick = closeCard;
+$("c-play").onclick = () => speak(KANA[current][0]);
+$("c-prev").onclick = () => step(-1);
+$("c-next").onclick = () => step(1);
+overlay.addEventListener("click", e => { if (e.target === overlay) closeCard(); });
+document.addEventListener("keydown", e => {
+  if (!overlay.classList.contains("open")) return;
+  if (e.key === "Escape") closeCard();
+  if (e.key === "ArrowLeft") step(-1);
+  if (e.key === "ArrowRight") step(1);
+});
+
+// ---------- 切換平／片假名 ----------
+function setMode(m) {
+  mode = m;
+  $("tab-h").setAttribute("aria-pressed", m === "h");
+  $("tab-k").setAttribute("aria-pressed", m === "k");
+  render();
+}
+$("tab-h").onclick = () => setMode("h");
+$("tab-k").onclick = () => setMode("k");
+render();
+</script>
+</body>
+</html>
