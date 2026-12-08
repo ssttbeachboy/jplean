@@ -202,8 +202,9 @@
         <option value="1.1">快</option>
       </select>
     </label>
+    <label class="rate"><input type="checkbox" id="more" checked> 含更多單字</label>
   </div>
-  <p class="bar-hint">依序唸：假名 → 例字 → 中文意思。點任何一格會停下。</p>
+  <p class="bar-hint">依序唸：假名 → 例字 → 中文意思（勾選後再唸更多單字）。點任何一格會停下。</p>
 
   <div id="warn" class="warn">這台裝置找不到日文語音，可能無法發音。iPhone／Mac 可到「設定 → 輔助使用 → 朗讀內容 → 聲音」下載日文語音。</div>
 
@@ -523,11 +524,29 @@ function stopAuto() {
   document.getElementById("auto-label").textContent = "繼續播放";
   grid.querySelectorAll(".cell.now").forEach(c => c.classList.remove("now"));
 }
-function wordOf(i) {
-  const [h, k] = KANA[i];
-  if (mode === "h") { const w = WH[AH[h]]; return { kana: h, say: w[1], mean: w[3] }; }
-  const w = WK[AK[k]];
-  return { kana: k, say: w[0] === "ヲ" ? "を" : w[0], mean: w[2].replace(/[（）]/g, "") };
+// 「含更多單字」記在這台裝置上
+const moreBox = document.getElementById("more");
+try { const v = localStorage.getItem("kana-more"); if (v !== null) moreBox.checked = v === "1"; } catch (e) {}
+moreBox.onchange = () => { try { localStorage.setItem("kana-more", moreBox.checked ? "1" : "0"); } catch (e) {} };
+
+// 這個假名要唸的單字：主例字，勾選時再加上更多單字
+function wordsOf(i) {
+  const isH = mode === "h";
+  const kana = KANA[i][isH ? 0 : 1];
+  const bank = isH ? WH : WK;
+  const key = isH ? AH[kana] : AK[kana];
+  const item = k2 => {
+    const b = bank[k2];
+    return isH ? { say: b[1], mean: b[3] }
+               : { say: b[0] === "ヲ" ? "を" : b[0], mean: b[2].replace(/[（）]/g, "") };
+  };
+  const items = [item(key)];
+  if (moreBox.checked) {
+    Object.keys(bank)
+      .filter(k2 => k2 !== key && (isH ? bank[k2][1] : bank[k2][0]).includes(kana))
+      .forEach(k2 => items.push(item(k2)));
+  }
+  return { kana, items };
 }
 async function startAuto() {
   if (!("speechSynthesis" in window)) return;
@@ -542,11 +561,14 @@ async function startAuto() {
     const cell = grid.querySelector(`.cell[data-i="${i}"]`);
     grid.querySelectorAll(".cell.now").forEach(c => c.classList.remove("now"));
     if (cell) { cell.classList.add("now"); cell.scrollIntoView({ block: "center", behavior: "smooth" }); }
-    const w = wordOf(i);
+    const w = wordsOf(i);
     const gap = 350 / rate();
     await say(w.kana, "ja-JP");  if (autoRun !== run) return; await wait(gap);
-    await say(w.say, "ja-JP");   if (autoRun !== run) return; await wait(gap);
-    await say(w.mean, "zh-TW");  if (autoRun !== run) return; await wait(gap * 2);
+    for (const it of w.items) {
+      await say(it.say, "ja-JP");  if (autoRun !== run) return; await wait(gap);
+      await say(it.mean, "zh-TW"); if (autoRun !== run) return; await wait(gap);
+    }
+    await wait(gap);
     autoPos++;
   }
   if (autoRun === run) { stopAuto(); autoPos = 0; document.getElementById("auto-label").textContent = "連續播放"; }
