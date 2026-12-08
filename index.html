@@ -98,6 +98,16 @@
     font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
   }
   .word .w-note { margin-top: 4px; font-size: 13px; color: var(--muted); }
+  .x-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .x-word {
+    display: inline-flex; align-items: baseline; gap: 6px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 10px; padding: 6px 10px; cursor: pointer; font-size: 14px;
+  }
+  .x-word:hover { border-color: var(--accent); }
+  .x-word .jp { font-size: 18px; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; }
+  .x-word mark { background: none; color: var(--accent); font-weight: 700; }
+  .x-word .mean { color: var(--muted); }
   .word .w-play {
     flex: none; width: 40px; height: 40px; border-radius: 50%; border: none;
     background: var(--accent); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
@@ -230,6 +240,11 @@
         </div>
         <button class="w-play" id="w-play" aria-label="播放例字發音"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></svg></button>
       </div>
+    </div>
+
+    <div class="sec" id="x-sec">
+      <h3>更多單字（也有這個假名）</h3>
+      <div class="x-list" id="x-list"></div>
     </div>
 
     <div class="sec">
@@ -381,7 +396,12 @@ const WH = {
   sora:["空","そら","sora","天空"], watashi:["私","わたし","watashi","我"], chikatetsu:["地下鉄","ちかてつ","chikatetsu","地下鐵、捷運"],
   hito:["人","ひと","hito","人"], nimotsu:["荷物","にもつ","nimotsu","行李"], kuruma:["車","くるま","kuruma","車子"],
   kemuri:["煙","けむり","kemuri","煙"], nori:["海苔","のり","nori","海苔"], yoru:["夜","よる","yoru","晚上"],
-  heya:["部屋","へや","heya","房間"], rekishi:["歴史","れきし","rekishi","歷史"], hon:["本を読む","ほんをよむ","hon o yomu","讀書"]
+  heya:["部屋","へや","heya","房間"], rekishi:["歴史","れきし","rekishi","歷史"], hon:["本を読む","ほんをよむ","hon o yomu","讀書"],
+  // S老闆指定加入的單字
+  mizu:["水","みず","mizu","水"], ocha:["お茶","おちゃ","ocha","茶"], bentou:["弁当","べんとう","bentou","便當"],
+  isha:["医者","いしゃ","isha","醫生"], bengoshi:["弁護士","べんごし","bengoshi","律師"],
+  yasashii:["優しい","やさしい","yasashii","溫柔"], kakkoii:["かっこいい","かっこいい","kakkoii","帥"],
+  kawaii:["可愛い","かわいい","kawaii","可愛"]
 };
 const AH = {
   あ:"ame", め:"ame", い:"inu", ぬ:"inu", う:"umi", み:"umi", え:"eki", き:"eki", ゆ:"yuki",
@@ -609,6 +629,17 @@ function openCard(i) {
   $("w-mean").innerHTML = wMean + more;
   $("w-play").onclick = () => speak(wSay);
 
+  // 更多單字：單字庫裡所有含這個假名的字（主例字除外）
+  const bank = isH ? WH : WK;
+  const extras = Object.keys(bank).filter(k2 => k2 !== key && (isH ? bank[k2][1] : bank[k2][0]).includes(kana));
+  $("x-sec").style.display = extras.length ? "" : "none";
+  $("x-list").innerHTML = extras.map(k2 => {
+    const b = bank[k2];
+    const [w, yomi, mean] = isH ? [b[0], b[1], b[3]] : [b[0], b[0], b[2]];
+    const jp = w === yomi ? hl(w, kana) : `${w}（${hl(yomi, kana)}）`;
+    return `<button class="x-word" data-say="${yomi}"><span class="jp">${jp}</span><span class="mean">${mean}</span></button>`;
+  }).join("");
+
   overlay.classList.add("open");
   overlay.setAttribute("aria-hidden", "false");
   speak(h);
@@ -630,6 +661,10 @@ function step(d) {
 $("w-mean").addEventListener("click", e => {
   const b = e.target.closest("button[data-go]");
   if (b) openCard(+b.dataset.go);
+});
+$("x-list").addEventListener("click", e => {
+  const b = e.target.closest("button[data-say]");
+  if (b) speak(b.dataset.say);
 });
 $("c-close").onclick = closeCard;
 $("c-play").onclick = () => speak(KANA[current][0]);
