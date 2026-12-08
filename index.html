@@ -158,6 +158,8 @@
     padding: 6px 14px; font-size: 15px; cursor: pointer;
   }
   .play-lg svg { width: 16px; height: 16px; }
+  .play-all { background: var(--ink); color: var(--bg); margin-left: 6px; }
+  .play-all.on { background: var(--accent); color: #fff; }
 
   .evo {
     margin: 18px 0 6px; display: flex; align-items: center; justify-content: center; gap: 14px;
@@ -222,6 +224,7 @@
         <div class="rom" id="c-rom"></div>
         <div class="pair" id="c-pair"></div>
         <button class="play-lg" id="c-play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></svg>發音</button>
+        <button class="play-lg play-all" id="c-all">▶ 整張唸</button>
       </div>
     </div>
 
@@ -494,6 +497,7 @@ function makeU(text, lang) {
 function speak(text) {
   if (!("speechSynthesis" in window)) return;
   stopAuto();
+  stopCard();
   speechSynthesis.cancel();
   speechSynthesis.speak(makeU(text, "ja-JP"));
 }
@@ -530,7 +534,33 @@ try { const v = localStorage.getItem("kana-more"); if (v !== null) moreBox.check
 moreBox.onchange = () => { try { localStorage.setItem("kana-more", moreBox.checked ? "1" : "0"); } catch (e) {} };
 
 // 這個假名要唸的單字：主例字，勾選時再加上更多單字
-function wordsOf(i) {
+// ---------- 單張卡片整張唸（一定含更多單字） ----------
+let cardRun = 0;
+function stopCard() {
+  if (!cardRun) return;
+  cardRun = 0;
+  speechSynthesis.cancel();
+  const b = document.getElementById("c-all");
+  b.classList.remove("on"); b.textContent = "▶ 整張唸";
+}
+async function playCard() {
+  if (!("speechSynthesis" in window)) return;
+  stopAuto();
+  speechSynthesis.cancel();
+  const run = cardRun = Date.now();
+  const b = document.getElementById("c-all");
+  b.classList.add("on"); b.textContent = "■ 停止";
+  const w = wordsOf(current, true);
+  const gap = 350 / rate();
+  await say(w.kana, "ja-JP"); if (cardRun !== run) return; await wait(gap);
+  for (const it of w.items) {
+    await say(it.say, "ja-JP");  if (cardRun !== run) return; await wait(gap);
+    await say(it.mean, "zh-TW"); if (cardRun !== run) return; await wait(gap);
+  }
+  if (cardRun === run) stopCard();
+}
+
+function wordsOf(i, all) {
   const isH = mode === "h";
   const kana = KANA[i][isH ? 0 : 1];
   const bank = isH ? WH : WK;
@@ -541,7 +571,7 @@ function wordsOf(i) {
                : { say: b[0] === "ヲ" ? "を" : b[0], mean: b[2].replace(/[（）]/g, "") };
   };
   const items = [item(key)];
-  if (moreBox.checked) {
+  if (all || moreBox.checked) {
     Object.keys(bank)
       .filter(k2 => k2 !== key && (isH ? bank[k2][1] : bank[k2][0]).includes(kana))
       .forEach(k2 => items.push(item(k2)));
@@ -671,6 +701,7 @@ function hl(word, ch) {
   return word.split("").map(c => c === ch ? `<mark>${c}</mark>` : c).join("");
 }
 function closeCard() {
+  stopCard();
   overlay.classList.remove("open");
   overlay.setAttribute("aria-hidden", "true");
   const c = grid.querySelector(`.cell[data-i="${current}"]`);
@@ -688,6 +719,7 @@ $("x-list").addEventListener("click", e => {
   const b = e.target.closest("button[data-say]");
   if (b) speak(b.dataset.say);
 });
+$("c-all").onclick = () => cardRun ? stopCard() : playCard();
 $("c-close").onclick = closeCard;
 $("c-play").onclick = () => speak(KANA[current][0]);
 $("c-prev").onclick = () => step(-1);
