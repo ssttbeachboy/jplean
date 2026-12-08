@@ -104,6 +104,20 @@
   }
   .word .w-play svg { width: 18px; height: 18px; }
 
+  .bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .auto {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: none; background: var(--ink); color: var(--bg);
+    border-radius: 999px; padding: 8px 18px; font-size: 16px; cursor: pointer;
+  }
+  .auto.on { background: var(--accent); color: #fff; }
+  .rate { font-size: 14px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .rate select {
+    font-size: 15px; padding: 5px 8px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  }
+  .bar-hint { margin: 6px 0 14px; font-size: 13px; color: var(--muted); }
+  .cell.now { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); }
   .hint { margin-top: 18px; font-size: 13px; color: var(--muted); }
   .warn { display: none; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; }
 
@@ -167,6 +181,19 @@
     <button id="tab-h" aria-pressed="true">平假名 ひらがな</button>
     <button id="tab-k" aria-pressed="false">片假名 カタカナ</button>
   </div>
+
+  <div class="bar">
+    <button id="auto" class="auto"><span id="auto-icon">▶</span> <span id="auto-label">連續播放</span></button>
+    <label class="rate">語速
+      <select id="rate">
+        <option value="0.5">很慢</option>
+        <option value="0.7" selected>慢</option>
+        <option value="0.9">標準</option>
+        <option value="1.1">快</option>
+      </select>
+    </label>
+  </div>
+  <p class="bar-hint">依序唸：假名 → 例字 → 中文意思。點任何一格會停下。</p>
 
   <div id="warn" class="warn">這台裝置找不到日文語音，可能無法發音。iPhone／Mac 可到「設定 → 輔助使用 → 朗讀內容 → 聲音」下載日文語音。</div>
 
@@ -419,15 +446,92 @@ if ("speechSynthesis" in window) {
 } else {
   document.getElementById("warn").style.display = "block";
 }
+let zhVoice = null;
+function pickZh() {
+  const vs = speechSynthesis.getVoices();
+  zhVoice = vs.find(v => /zh[-_]TW/i.test(v.lang)) || vs.find(v => /^zh/i.test(v.lang)) || null;
+}
+if ("speechSynthesis" in window) {
+  pickZh();
+  speechSynthesis.addEventListener("voiceschanged", pickZh);
+}
+
+// 語速（記在這台裝置上）
+const rateSel = document.getElementById("rate");
+try { const r = localStorage.getItem("kana-rate"); if (r) rateSel.value = r; } catch (e) {}
+rateSel.onchange = () => { try { localStorage.setItem("kana-rate", rateSel.value); } catch (e) {} };
+const rate = () => parseFloat(rateSel.value) || 0.7;
+
+function makeU(text, lang) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  const v = lang === "ja-JP" ? jaVoice : zhVoice;
+  if (v) u.voice = v;
+  u.rate = rate();
+  return u;
+}
 function speak(text) {
   if (!("speechSynthesis" in window)) return;
+  stopAuto();
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "ja-JP";
-  if (jaVoice) u.voice = jaVoice;
-  u.rate = 0.75;
-  speechSynthesis.speak(u);
+  speechSynthesis.speak(makeU(text, "ja-JP"));
 }
+// 唸完才回來（給連續播放用）
+function say(text, lang) {
+  return new Promise(res => {
+    const u = makeU(text, lang);
+    say.keep = u;   // 留住參照：有些瀏覽器會把還在唸的語音回收掉，結果不通知唸完
+    let done = false;
+    const finish = () => { if (!done) { done = true; clearTimeout(t); res(); } };
+    // 保險：萬一瀏覽器沒通知唸完，估計時間到也往下走
+    const t = setTimeout(finish, (1200 + text.length * 450) / rate());
+    u.onend = u.onerror = finish;
+    speechSynthesis.speak(u);
+  });
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// ---------- 連續播放 ----------
+let autoRun = 0;      // 每次開始播放換一個編號，用來中斷舊的
+let autoPos = 0;      // 播到第幾個
+function stopAuto() {
+  if (!autoRun) return;
+  autoRun = 0;
+  speechSynthesis.cancel();
+  document.getElementById("auto").classList.remove("on");
+  document.getElementById("auto-icon").textContent = "▶";
+  document.getElementById("auto-label").textContent = "繼續播放";
+  grid.querySelectorAll(".cell.now").forEach(c => c.classList.remove("now"));
+}
+function wordOf(i) {
+  const [h, k] = KANA[i];
+  if (mode === "h") { const w = WH[AH[h]]; return { kana: h, say: w[1], mean: w[3] }; }
+  const w = WK[AK[k]];
+  return { kana: k, say: w[0] === "ヲ" ? "を" : w[0], mean: w[2].replace(/[（）]/g, "") };
+}
+async function startAuto() {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const run = autoRun = Date.now();
+  document.getElementById("auto").classList.add("on");
+  document.getElementById("auto-icon").textContent = "■";
+  document.getElementById("auto-label").textContent = "停止";
+  if (autoPos >= list.length) autoPos = 0;
+  while (autoRun === run && autoPos < list.length) {
+    const i = list[autoPos];
+    const cell = grid.querySelector(`.cell[data-i="${i}"]`);
+    grid.querySelectorAll(".cell.now").forEach(c => c.classList.remove("now"));
+    if (cell) { cell.classList.add("now"); cell.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    const w = wordOf(i);
+    const gap = 350 / rate();
+    await say(w.kana, "ja-JP");  if (autoRun !== run) return; await wait(gap);
+    await say(w.say, "ja-JP");   if (autoRun !== run) return; await wait(gap);
+    await say(w.mean, "zh-TW");  if (autoRun !== run) return; await wait(gap * 2);
+    autoPos++;
+  }
+  if (autoRun === run) { stopAuto(); autoPos = 0; document.getElementById("auto-label").textContent = "連續播放"; }
+}
+document.getElementById("auto").onclick = () => autoRun ? stopAuto() : startAuto();
 
 // ---------- 畫表格 ----------
 const grid = document.getElementById("grid");
@@ -541,6 +645,9 @@ document.addEventListener("keydown", e => {
 
 // ---------- 切換平／片假名 ----------
 function setMode(m) {
+  stopAuto();
+  autoPos = 0;
+  $("auto-label").textContent = "連續播放";
   mode = m;
   $("tab-h").setAttribute("aria-pressed", m === "h");
   $("tab-k").setAttribute("aria-pressed", m === "k");
