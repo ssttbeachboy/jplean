@@ -108,6 +108,8 @@
   .x-word .jp { font-size: 18px; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; }
   .x-word mark { background: none; color: var(--accent); font-weight: 700; }
   .x-word .mean { color: var(--muted); }
+  .x-word { flex-wrap: wrap; }
+  .x-tag { flex-basis: 100%; font-size: 12px; color: var(--accent); text-align: left; }
   .word .w-play {
     flex: none; width: 40px; height: 40px; border-radius: 50%; border: none;
     background: var(--accent); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
@@ -601,7 +603,7 @@ function wordsOf(i, all) {
   const items = [item(key)];
   if (all || moreBox.checked) {
     Object.keys(bank)
-      .filter(k2 => k2 !== key && (isH ? bank[k2][1] : bank[k2][0]).includes(kana))
+      .filter(k2 => k2 !== key && hasKana(isH ? bank[k2][1] : bank[k2][0], kana) !== null)
       .forEach(k2 => items.push(item(k2)));
   }
   return { kana, items };
@@ -710,13 +712,17 @@ function openCard(i) {
 
   // 更多單字：單字庫裡所有含這個假名的字（主例字除外）
   const bank = isH ? WH : WK;
-  const extras = Object.keys(bank).filter(k2 => k2 !== key && (isH ? bank[k2][1] : bank[k2][0]).includes(kana));
+  const extras = Object.keys(bank).filter(k2 => k2 !== key && hasKana(isH ? bank[k2][1] : bank[k2][0], kana) !== null)
+    // 原字的排前面，濁音的排後面
+    .sort((a, b) => (hasKana(isH ? bank[a][1] : bank[a][0], kana) ? 1 : 0) - (hasKana(isH ? bank[b][1] : bank[b][0], kana) ? 1 : 0));
   $("x-sec").style.display = extras.length ? "" : "none";
   $("x-list").innerHTML = extras.map(k2 => {
     const b = bank[k2];
     const [w, yomi, mean] = isH ? [b[0], b[1], b[3]] : [b[0], b[0], b[2]];
     const jp = w === yomi ? hl(w, kana) : `${w}（${hl(yomi, kana)}）`;
-    return `<button class="x-word" data-say="${yomi}"><span class="jp">${jp}</span><span class="mean">${mean}</span></button>`;
+    const t = hasKana(yomi, kana);
+    const tag = t ? `<span class="x-tag">${t}：${[...yomi].find(c => BASE[c] && BASE[c].base === kana)} ← ${kana} 加${t === "濁音" ? "兩點" : "小圈"}</span>` : "";
+    return `<button class="x-word" data-say="${yomi}"><span class="jp">${jp}</span><span class="mean">${mean}</span>${tag}</button>`;
   }).join("");
 
   overlay.classList.add("open");
@@ -724,8 +730,21 @@ function openCard(i) {
   speak(h);
 }
 // 把例字裡的這個假名標紅
+// 濁音／半濁音 → 原本的假名，例如 ず → す、ぱ → は
+const BASE = {};
+[["かきくけこさしすせそたちつてとはひふへほ", "がぎぐげござじずぜぞだぢづでどばびぶべぼ"],
+ ["はひふへほ", "ぱぴぷぺぽ"],
+ ["カキクケコサシスセソタチツテトハヒフヘホ", "ガギグゲゴザジズゼゾダヂヅデドバビブベボ"],
+ ["ハヒフヘホ", "パピプペポ"], ["ウ", "ヴ"]
+].forEach(([a, b], n) => [...b].forEach((c, i) => { BASE[c] = { base: a[i], type: (n === 1 || n === 3) ? "半濁音" : "濁音" }; }));
+// 單字裡有沒有這個假名：回傳 null（沒有）、""（原字）或 "濁音"／"半濁音"
+function hasKana(word, kana) {
+  if (word.includes(kana)) return "";
+  for (const c of word) if (BASE[c] && BASE[c].base === kana) return BASE[c].type;
+  return null;
+}
 function hl(word, ch) {
-  return word.split("").map(c => c === ch ? `<mark>${c}</mark>` : c).join("");
+  return word.split("").map(c => (c === ch || (BASE[c] && BASE[c].base === ch)) ? `<mark>${c}</mark>` : c).join("");
 }
 function closeCard() {
   stopCard();
