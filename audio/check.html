@@ -48,13 +48,13 @@
   <div id="list"></div>
   <textarea id="out" readonly></textarea>
 </div>
-<script src="manifest.js?v=3"></script>
+<script src="manifest.js?v=4"></script>
 <script>
 // 轉文字檢查時 AI 聽起來不確定的，排最前面先聽
-const REDO = "助詞、く、た、ね、み、り、いぬ、すし、くるま、おちゃ、ウイスキー、チーズ、ノート、ハンバーガー、ヨーグルト、ソファ、車站、雪、魚、人、讀書、茶、便當、醫生、可愛、柳橙、沙拉、麵、模特兒、直升機".split("、");
+const REDO = ["柳橙", "模特兒"];
 const DOUBT = {};
 for (const k of Object.keys(window.AUDIO || {})) if (REDO.includes(k.slice(3))) DOUBT[k] = "";
-const STORE = "jplean-check-v3";
+const STORE = "jplean-check-v4";
 let marks = {};
 try { marks = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) {}
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(marks)); } catch (e) {} };
@@ -69,7 +69,7 @@ order.forEach((it, i) => {
   if (sec !== section) {
     section = sec;
     const h = document.createElement("h2");
-    h.textContent = { doubt: "這次重錄的 30 段（只聽這些就好）", ja: "日文", zh: "中文" }[sec];
+    h.textContent = { doubt: "這次重錄的 2 段（只聽這些就好）", ja: "日文", zh: "中文" }[sec];
     if (sec === "doubt") h.className = "doubt";
     list.appendChild(h);
   }
