@@ -6,7 +6,7 @@
 用法：
   python3 -I tools/tts.py sample            # 產生試聽檔
 """
-import base64, datetime, json, os, re, subprocess, sys, tempfile, urllib.request, urllib.error, wave
+import base64, datetime, time, json, os, re, subprocess, sys, tempfile, urllib.request, urllib.error, wave
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOG = os.path.join(ROOT, "語音用量紀錄.md")
@@ -75,8 +75,13 @@ def tts(text, voice, purpose):
         d = json.load(urllib.request.urlopen(req, timeout=120))
     except urllib.error.HTTPError as e:
         log(purpose, voice, len(text), 0, 0, 0, False)
-        msg = e.read().decode(errors="replace")[:300]
-        sys.exit(f"API 錯誤 {e.code}：{msg}")
+        msg = e.read().decode(errors="replace")
+        if e.code == 429 and "PerDay" not in msg and getattr(tts, "waits", 0) < 6:
+            tts.waits = getattr(tts, "waits", 0) + 1     # 每分鐘次數限制：等一分鐘再試
+            print("每分鐘額度滿了，等 65 秒…", flush=True); time.sleep(65)
+            return tts(text, voice, purpose)
+        ids = sorted(set(re.findall(r'"quotaId": "([^"]+)"', msg)))
+        sys.exit(f"API 錯誤 {e.code}：{msg[:200]} {ids}")
     pcm = base64.b64decode(d["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
     u = d.get("usageMetadata", {})
     secs = len(pcm) / 2 / 24000
@@ -151,6 +156,7 @@ PROMPT = {
 
 def speech_segments(wav, n):
     """用靜音切段，回傳 n 段 (開始, 結束)；切不出剛好 n 段就回 None。"""
+    fallback = None
     for d in (0.45, 0.35, 0.6, 0.28, 0.8):
         o = subprocess.run(["ffmpeg", "-i", wav, "-af", f"silencedetect=noise=-40dB:d={d}", "-f", "null", "-"],
                            capture_output=True, text=True).stderr
@@ -169,7 +175,9 @@ def speech_segments(wav, n):
         segs = [(edges[i], edges[i + 1]) for i in range(0, len(edges) - 1, 2) if edges[i + 1] - edges[i] > 0.12]
         if len(segs) == n:
             return segs
-    return None
+        fallback = fallback or (segs[-n:] if len(segs) > n else None)
+    # 段數太多：通常是開頭把英文指令唸出來了，取最後 n 段（之後轉文字檢查會再把關）
+    return fallback
 
 
 def cut_mp3(wav, start, end, path):
@@ -214,5 +222,27 @@ def build():
                      json.dumps(manifest, ensure_ascii=False, indent=0) + ";\n")
         print(f"已錄 {len(manifest)}／{len(jobs)} 段，累計約 NT${spent_twd():.3f}")
 
+def resplit():
+    """重新切 audio_bad/切不開_*.wav（不花錢）。"""
+    ja, zh = collect()
+    jobs = [("ja", t) for t in ja] + [("zh", t) for t in zh]
+    out = os.path.join(ROOT, "audio")
+    for f in sorted(os.listdir(os.path.join(ROOT, "audio_bad"))):
+        m = re.match(r"切不開_(ja|zh)_(\d+)\.wav$", f)
+        if not m: continue
+        lang, i = m.group(1), int(m.group(2))
+        items = [t for l, t in jobs if l == lang]
+        chunk = items[i:i + BATCH]
+        wav = os.path.join(ROOT, "audio_bad", f)
+        segs = speech_segments(wav, len(chunk))
+        if not segs:
+            print("還是切不開：", f); continue
+        for t, (s0, e0) in zip(chunk, segs):
+            cut_mp3(wav, s0, e0, os.path.join(out, fname(lang, t)))
+        os.remove(wav)
+        print("重切完成", "、".join(chunk))
+
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "build":
     build()
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "resplit":
+    resplit()
