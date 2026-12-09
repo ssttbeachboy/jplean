@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>錄音試聽檢查</title>
+<style>
+  :root { --bg:#f7f3ea; --card:#fffdf8; --ink:#2b2622; --muted:#8a8177; --line:#e6dfd2; --accent:#c0392b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1c1a18; --card:#262320; --ink:#efe9df; --muted:#9d958a; --line:#3a3530; --accent:#ec6b5a; } }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"PingFang TC","Hiragino Sans",sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:20px 16px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; } p { color:var(--muted); font-size:14px; margin:0 0 14px; }
+  h2 { font-size:16px; margin:22px 0 8px; color:var(--accent); }
+  .list { display:flex; flex-wrap:wrap; gap:8px; }
+  button { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px;
+           padding:8px 12px; font-size:18px; cursor:pointer; }
+  button.playing { border-color:var(--accent); color:var(--accent); }
+  button.bad { background:var(--accent); color:#fff; }
+  #all { background:var(--ink); color:var(--bg); font-size:15px; border:none; }
+  #bad { margin-top:20px; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>錄音試聽檢查</h1>
+  <p>點一下就播。聽起來不對的，<b>長按（或右鍵）</b>標成紅色，最下面會列出來，把那串字傳給 Claude 重錄。</p>
+  <button id="all">▶ 從頭全部播放</button>
+  <h2>日文</h2><div class="list" id="ja"></div>
+  <h2>中文</h2><div class="list" id="zh"></div>
+  <div id="bad"></div>
+</div>
+<script src="manifest.js"></script>
+<script>
+const player = new Audio();
+const btns = [];
+for (const [key, src] of Object.entries(window.AUDIO || {})) {
+  const [lang, text] = [key.slice(0, 2), key.slice(3)];
+  const b = document.createElement("button");
+  b.textContent = text;
+  b.onclick = () => play(b, src.replace(/^audio\//, ""));
+  b.oncontextmenu = e => { e.preventDefault(); b.classList.toggle("bad"); showBad(); };
+  b.dataset.src = src.replace(/^audio\//, "");
+  document.getElementById(lang).appendChild(b);
+  btns.push(b);
+}
+function play(b, src) {
+  btns.forEach(x => x.classList.remove("playing"));
+  b.classList.add("playing");
+  player.src = src; player.play();
+  return new Promise(r => { player.onended = player.onerror = r; });
+}
+function showBad() {
+  const bad = btns.filter(b => b.classList.contains("bad")).map(b => b.textContent);
+  document.getElementById("bad").textContent = bad.length ? "要重錄：" + bad.join("、") : "";
+}
+let running = false;
+document.getElementById("all").onclick = async () => {
+  running = !running;
+  document.getElementById("all").textContent = running ? "■ 停止" : "▶ 從頭全部播放";
+  for (const b of btns) {
+    if (!running) break;
+    b.scrollIntoView({ block: "center" });
+    await play(b, b.dataset.src);
+    await new Promise(r => setTimeout(r, 400));
+  }
+  running = false;
+  document.getElementById("all").textContent = "▶ 從頭全部播放";
+};
+</script>
+</body>
+</html>

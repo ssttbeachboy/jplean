@@ -269,6 +269,7 @@
   </div>
 </div>
 
+<script src="audio/manifest.js"></script>
 <script>
 // ---------- 字源資料 ----------
 // 漢字：[拼音, 讀音關係說明]
@@ -462,12 +463,12 @@ function pickVoice() {
   const vs = speechSynthesis.getVoices();
   jaVoice = vs.find(v => v.lang === "ja-JP" && /Kyoko|O-ren|Otoya/.test(v.name))
          || vs.find(v => v.lang && v.lang.replace("_","-").startsWith("ja")) || null;
-  document.getElementById("warn").style.display = (vs.length && !jaVoice) ? "block" : "none";
+  document.getElementById("warn").style.display = (!window.AUDIO && vs.length && !jaVoice) ? "block" : "none";
 }
 if ("speechSynthesis" in window) {
   pickVoice();
   speechSynthesis.onvoiceschanged = pickVoice;
-} else {
+} else if (!window.AUDIO) {
   document.getElementById("warn").style.display = "block";
 }
 let zhVoice = null;
@@ -494,22 +495,50 @@ function makeU(text, lang) {
   u.rate = rate();
   return u;
 }
+// ---------- 播放：優先用錄音檔（Gemini TTS，聲音 Leda），沒有才用裝置內建語音 ----------
+const player = new Audio();          // 共用同一個播放器，iPhone 才能連續播
+player.preload = "auto";
+const AUDIO_RATE = { "0.5": 0.75, "0.7": 0.9, "0.9": 1.0, "1.1": 1.2 };
+// 片假名單字母和平假名同音，共用平假名的錄音
+const K2H = {};
+KANA.forEach(k => { if (k) K2H[k[1]] = k[0]; });
+function audioFor(text, lang) {
+  const A = window.AUDIO || {};
+  const key = (lang === "zh-TW" ? "zh:" : "ja:") + (lang === "zh-TW" ? text : (K2H[text] || text));
+  return A[key] || null;
+}
+function hush() {
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  player.pause();
+  if (hush.done) { const d = hush.done; hush.done = null; d(); }
+}
 function speak(text) {
-  if (!("speechSynthesis" in window)) return;
   stopAuto();
   stopCard();
-  speechSynthesis.cancel();
-  speechSynthesis.speak(makeU(text, "ja-JP"));
+  hush();
+  say(text, "ja-JP");
 }
 // 唸完才回來（給連續播放用）
 function say(text, lang) {
   return new Promise(res => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; clearTimeout(t); player.onended = player.onerror = null; res(); } };
+    let t = null;
+    const src = audioFor(text, lang);
+    if (src) {
+      hush.done = finish;
+      player.src = src;
+      player.playbackRate = AUDIO_RATE[rateSel.value] || 1;
+      player.onended = player.onerror = finish;
+      t = setTimeout(finish, 15000);
+      player.play().catch(finish);
+      return;
+    }
+    if (!("speechSynthesis" in window)) return res();
     const u = makeU(text, lang);
     say.keep = u;   // 留住參照：有些瀏覽器會把還在唸的語音回收掉，結果不通知唸完
-    let done = false;
-    const finish = () => { if (!done) { done = true; clearTimeout(t); res(); } };
     // 保險：萬一瀏覽器沒通知唸完，估計時間到也往下走
-    const t = setTimeout(finish, (1200 + text.length * 450) / rate());
+    t = setTimeout(finish, (1200 + text.length * 450) / rate());
     u.onend = u.onerror = finish;
     speechSynthesis.speak(u);
   });
@@ -522,7 +551,7 @@ let autoPos = 0;      // 播到第幾個
 function stopAuto() {
   if (!autoRun) return;
   autoRun = 0;
-  speechSynthesis.cancel();
+  hush();
   document.getElementById("auto").classList.remove("on");
   document.getElementById("auto-icon").textContent = "▶";
   document.getElementById("auto-label").textContent = "繼續播放";
@@ -539,14 +568,13 @@ let cardRun = 0;
 function stopCard() {
   if (!cardRun) return;
   cardRun = 0;
-  speechSynthesis.cancel();
+  hush();
   const b = document.getElementById("c-all");
   b.classList.remove("on"); b.textContent = "▶ 整張唸";
 }
 async function playCard() {
-  if (!("speechSynthesis" in window)) return;
   stopAuto();
-  speechSynthesis.cancel();
+  hush();
   const run = cardRun = Date.now();
   const b = document.getElementById("c-all");
   b.classList.add("on"); b.textContent = "■ 停止";
@@ -579,8 +607,7 @@ function wordsOf(i, all) {
   return { kana, items };
 }
 async function startAuto() {
-  if (!("speechSynthesis" in window)) return;
-  speechSynthesis.cancel();
+  hush();
   const run = autoRun = Date.now();
   document.getElementById("auto").classList.add("on");
   document.getElementById("auto-icon").textContent = "■";
