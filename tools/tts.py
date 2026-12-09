@@ -184,7 +184,15 @@ def cut_mp3(wav, start, end, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav,
                     "-ss", f"{max(0, start - 0.05):.3f}", "-to", f"{end + 0.08:.3f}",
-                    "-af", "adelay=80,apad=pad_dur=0.15", "-ac", "1", "-b:a", "48k", path], check=True)
+                    "-af", "volume=-4dB,afade=t=in:d=0.02,areverse,afade=t=in:d=0.04,areverse,adelay=80,apad=pad_dur=0.15",
+                    "-ac", "1", "-b:a", "64k", path], check=True)
+
+
+def clipped(pcm, start, end):
+    """這一段原始錄音裡有幾個樣本貼到上限（破音）。"""
+    import array
+    a = array.array("h"); a.frombytes(pcm[int(start * 24000) * 2:int(end * 24000) * 2])
+    return sum(1 for x in a if x >= 32000 or x <= -32000)
 
 
 def build():
@@ -210,12 +218,16 @@ def build():
                     os.makedirs(os.path.dirname(keep), exist_ok=True); os.replace(wav, keep)
                     print("切不開，跳過：", "、".join(chunk)); continue
                 for t, (s0, e0) in zip(chunk, segs):
+                    c = clipped(pcm, s0, e0)
+                    if c > 2:
+                        print(f"破音（{c} 個樣本），不收：{t}"); continue
                     cut_mp3(wav, s0, e0, os.path.join(out, fname(lang, t)))
                 os.remove(wav)
                 print("完成", "、".join(chunk))
                 time.sleep(2)
     finally:
-        manifest = {f"{l}:{t}": f"audio/{fname(l, t)}" for l, t in jobs
+        ver = lambda f: hashlib.md5(open(os.path.join(out, f), "rb").read()).hexdigest()[:6]   # 檔案換了網址就換，手機不會播到舊的
+        manifest = {f"{l}:{t}": f"audio/{fname(l, t)}?v={ver(fname(l, t))}" for l, t in jobs
                     if os.path.exists(os.path.join(out, fname(l, t)))}
         with open(os.path.join(out, "manifest.js"), "w", encoding="utf-8") as fh:
             fh.write("// 自動產生：文字 → 錄音檔（Gemini TTS，聲音 " + VOICE + "）\nwindow.AUDIO = " +
