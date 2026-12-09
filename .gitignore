@@ -6,3 +6,4 @@
 .DS_Store
 audio_bad/
 audio_samples/
+__pycache__/
