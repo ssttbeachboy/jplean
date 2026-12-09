@@ -3,69 +3,146 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>錄音試聽檢查</title>
+<title>錄音檢查</title>
 <style>
-  :root { --bg:#f7f3ea; --card:#fffdf8; --ink:#2b2622; --muted:#8a8177; --line:#e6dfd2; --accent:#c0392b; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#1c1a18; --card:#262320; --ink:#efe9df; --muted:#9d958a; --line:#3a3530; --accent:#ec6b5a; } }
+  :root { --bg:#f7f3ea; --card:#fffdf8; --ink:#2b2622; --muted:#8a8177; --line:#e6dfd2; --accent:#c0392b; --ok:#2e7d4f; --now:#fff1c9; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1c1a18; --card:#262320; --ink:#efe9df; --muted:#9d958a; --line:#3a3530; --accent:#ec6b5a; --ok:#5cbf86; --now:#4a3f22; } }
+  * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"PingFang TC","Hiragino Sans",sans-serif; }
-  .wrap { max-width:760px; margin:0 auto; padding:20px 16px 60px; }
-  h1 { font-size:22px; margin:0 0 4px; } p { color:var(--muted); font-size:14px; margin:0 0 14px; }
-  h2 { font-size:16px; margin:22px 0 8px; color:var(--accent); }
-  .list { display:flex; flex-wrap:wrap; gap:8px; }
-  button { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px;
-           padding:8px 12px; font-size:18px; cursor:pointer; }
-  button.playing { border-color:var(--accent); color:var(--accent); }
-  button.bad { background:var(--accent); color:#fff; }
-  #all { background:var(--ink); color:var(--bg); font-size:15px; border:none; }
-  #bad { margin-top:20px; font-size:14px; }
+  .bar { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); padding:10px 16px; }
+  .bar-in { max-width:640px; margin:0 auto; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .bar button { border:none; border-radius:10px; padding:10px 14px; font-size:15px; font-weight:600; cursor:pointer; }
+  #auto { background:var(--ink); color:var(--bg); }
+  #copy { background:var(--accent); color:#fff; }
+  #stat { font-size:13px; color:var(--muted); flex:1 1 100%; }
+  .wrap { max-width:640px; margin:0 auto; padding:12px 16px 80px; }
+  p.tip { color:var(--muted); font-size:14px; margin:4px 0 12px; line-height:1.6; }
+  h2 { font-size:15px; margin:20px 0 8px; color:var(--muted); }
+  h2.doubt { color:var(--accent); }
+  .row { display:flex; align-items:center; gap:8px; background:var(--card); border:1px solid var(--line);
+         border-radius:12px; padding:6px 8px; margin-bottom:6px; }
+  .row.now { background:var(--now); border-color:var(--accent); }
+  .play { width:40px; height:40px; flex:none; border-radius:50%; border:1px solid var(--line); background:transparent;
+          color:var(--ink); font-size:14px; cursor:pointer; }
+  .txt { flex:1; min-width:0; font-size:20px; }
+  .txt small { display:block; font-size:12px; color:var(--accent); }
+  .yn { display:flex; flex:none; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .yn button { border:none; background:transparent; color:var(--muted); padding:10px 12px; font-size:14px; cursor:pointer; }
+  .yn button + button { border-left:1px solid var(--line); }
+  .row.ok .yn .y { background:var(--ok); color:#fff; }
+  .row.bad .yn .n { background:var(--accent); color:#fff; }
+  .row.bad { border-color:var(--accent); }
+  #out { width:100%; margin-top:16px; font-size:14px; min-height:60px; display:none; }
 </style>
 </head>
 <body>
+<div class="bar"><div class="bar-in">
+  <button id="auto">▶ 連續播放</button>
+  <button id="copy">複製結果</button>
+  <span id="stat"></span>
+</div></div>
 <div class="wrap">
-  <h1>錄音試聽檢查</h1>
-  <p>點一下就播。聽起來不對的，<b>長按（或右鍵）</b>標成紅色，最下面會列出來，把那串字傳給 Claude 重錄。</p>
-  <button id="all">▶ 從頭全部播放</button>
-  <h2>日文</h2><div class="list" id="ja"></div>
-  <h2>中文</h2><div class="list" id="zh"></div>
-  <div id="bad"></div>
+  <p class="tip">按「連續播放」會一路播下去，<b>不用點任何東西</b>。<br>
+  只有聽到<b>不對的才按「不可以」</b>，按了不會中斷播放；沒按的都算可以。<br>
+  點某一行的 ▶ 只播那一個；播放中點 ▶ 會從那裡接著播。最後按「複製結果」貼給 Claude。</p>
+  <div id="list"></div>
+  <textarea id="out" readonly></textarea>
 </div>
 <script src="manifest.js"></script>
 <script>
-const player = new Audio();
-const btns = [];
-for (const [key, src] of Object.entries(window.AUDIO || {})) {
-  const [lang, text] = [key.slice(0, 2), key.slice(3)];
-  const b = document.createElement("button");
-  b.textContent = text;
-  b.onclick = () => play(b, src.replace(/^audio\//, ""));
-  b.oncontextmenu = e => { e.preventDefault(); b.classList.toggle("bad"); showBad(); };
-  b.dataset.src = src.replace(/^audio\//, "");
-  document.getElementById(lang).appendChild(b);
-  btns.push(b);
-}
-function play(b, src) {
-  btns.forEach(x => x.classList.remove("playing"));
-  b.classList.add("playing");
-  player.src = src; player.play();
-  return new Promise(r => { player.onended = player.onerror = r; });
-}
-function showBad() {
-  const bad = btns.filter(b => b.classList.contains("bad")).map(b => b.textContent);
-  document.getElementById("bad").textContent = bad.length ? "要重錄：" + bad.join("、") : "";
-}
-let running = false;
-document.getElementById("all").onclick = async () => {
-  running = !running;
-  document.getElementById("all").textContent = running ? "■ 停止" : "▶ 從頭全部播放";
-  for (const b of btns) {
-    if (!running) break;
-    b.scrollIntoView({ block: "center" });
-    await play(b, b.dataset.src);
-    await new Promise(r => setTimeout(r, 400));
+// 轉文字檢查時 AI 聽起來不確定的，排最前面先聽
+const DOUBT = { "zh:雨": "轉文字聽成「魚」", "zh:助詞": "轉文字聽成「柱子」" };
+const STORE = "jplean-check-v2";
+let marks = {};
+try { marks = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) {}
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(marks)); } catch (e) {} };
+
+const all = Object.entries(window.AUDIO || {}).map(([key, src]) => ({ key, lang: key.slice(0, 2), text: key.slice(3), src: src.replace(/^audio\//, "") }));
+const order = [...all.filter(x => DOUBT[x.key]), ...all.filter(x => !DOUBT[x.key])];
+const list = document.getElementById("list");
+const rows = [];
+let section = null;
+order.forEach((it, i) => {
+  const sec = DOUBT[it.key] ? "doubt" : it.lang;
+  if (sec !== section) {
+    section = sec;
+    const h = document.createElement("h2");
+    h.textContent = { doubt: "先聽這幾個（轉文字對不上）", ja: "日文", zh: "中文" }[sec];
+    if (sec === "doubt") h.className = "doubt";
+    list.appendChild(h);
   }
-  running = false;
-  document.getElementById("all").textContent = "▶ 從頭全部播放";
+  const r = document.createElement("div");
+  r.className = "row";
+  r.innerHTML = `<button class="play" aria-label="播放">▶</button>
+    <div class="txt">${it.text}${DOUBT[it.key] ? `<small>${DOUBT[it.key]}</small>` : ""}</div>
+    <div class="yn"><button class="y">可以</button><button class="n">不可以</button></div>`;
+  r.querySelector(".play").onclick = () => auto ? jump(i) : playOne(i);
+  r.querySelector(".y").onclick = () => mark(it.key, "ok");
+  r.querySelector(".n").onclick = () => mark(it.key, "bad");
+  list.appendChild(r);
+  rows.push(r);
+});
+
+function mark(key, v) {
+  marks[key] = marks[key] === v ? undefined : v;
+  if (!marks[key]) delete marks[key];
+  save(); paint();
+}
+function paint() {
+  order.forEach((it, i) => {
+    rows[i].classList.toggle("ok", marks[it.key] === "ok");
+    rows[i].classList.toggle("bad", marks[it.key] === "bad");
+  });
+  const bad = order.filter(it => marks[it.key] === "bad").length;
+  document.getElementById("stat").textContent =
+    `共 ${order.length} 段｜已播到 ${Math.min(pos + 1, order.length)}｜不可以 ${bad} 個` + (bad ? "" : "（沒按的都算可以）");
+}
+
+const player = new Audio();
+let pos = -1, auto = false, run = 0;
+function highlight(i) {
+  rows.forEach(r => r.classList.remove("now"));
+  if (i >= 0) { rows[i].classList.add("now"); rows[i].scrollIntoView({ block: "center", behavior: "smooth" }); }
+}
+function play(i) {
+  pos = i; highlight(i); paint();
+  player.src = order[i].src;
+  return new Promise(res => {
+    const done = () => { clearTimeout(t); res(); };
+    const t = setTimeout(done, 8000);
+    player.onended = player.onerror = done;
+    player.play().catch(done);
+  });
+}
+function playOne(i) { run++; play(i); }
+async function loop(from) {
+  const me = ++run;
+  for (let i = from; i < order.length; i++) {
+    await play(i);
+    if (me !== run) return;
+    await new Promise(r => setTimeout(r, 450));
+    if (me !== run) return;
+  }
+  setAuto(false);
+}
+function jump(i) { player.pause(); loop(i); }
+function setAuto(on) {
+  auto = on;
+  document.getElementById("auto").textContent = on ? "■ 停止" : (pos > 0 && pos < order.length - 1 ? "▶ 繼續播放" : "▶ 連續播放");
+  if (on) loop(pos >= 0 && pos < order.length - 1 ? pos : 0); else { run++; player.pause(); }
+}
+document.getElementById("auto").onclick = () => setAuto(!auto);
+
+document.getElementById("copy").onclick = async () => {
+  const bad = order.filter(it => marks[it.key] === "bad").map(it => it.text);
+  const txt = bad.length ? "錄音檢查：不可以 " + bad.length + " 個：" + bad.join("、") : "錄音檢查：全部可以";
+  const out = document.getElementById("out");
+  out.value = txt; out.style.display = "block";
+  try { await navigator.clipboard.writeText(txt); document.getElementById("copy").textContent = "已複製"; }
+  catch (e) { out.select(); document.getElementById("copy").textContent = "請手動複製下面文字"; }
+  setTimeout(() => document.getElementById("copy").textContent = "複製結果", 2500);
 };
+paint();
 </script>
 </body>
 </html>
